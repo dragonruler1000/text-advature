@@ -1,0 +1,137 @@
+{
+    "title": "The Lighthouse Keeper",
+    "start": "start",
+    "nodes": {
+        "start": {
+            "text": "You wake in an abandoned lighthouse as a storm rages outside. The lamp is dark, and you hear a faint humming from below.",
+            "choices": [
+                {
+                    "text": "Climb to the lamp room",
+                    "next": "lamp_room"
+                },
+                {
+                    "text": "Descend to the cellar",
+                    "next": "cellar"
+                }
+            ]
+        },
+        "lamp_room": {
+            "text": "At the top, you see a ship's lights struggling in the waves. The lamp is cold, and an old radio sits beside it.",
+            "choices": [
+                {
+                    "text": "Try to relight the lamp",
+                    "next": "relight"
+                },
+                {
+                    "text": "Use the radio",
+                    "next": "radio"
+                }
+            ]
+        },
+        "cellar": {
+            "text": "The humming comes from a heavy iron door, and a damp tunnel leads off to one side.",
+            "choices": [
+                {
+                    "text": "Pick the iron door's lock",
+                    "next": "iron_door"
+                },
+                {
+                    "text": "Follow the tunnel",
+                    "next": "tunnel"
+                }
+            ]
+        },
+        "relight": {
+            "text": "The lamp needs fuel, and you find a nearly empty oil can.",
+            "choices": [
+                {
+                    "text": "Use all the oil",
+                    "next": "end_beacon"
+                },
+                {
+                    "text": "Save some oil and use a lantern instead",
+                    "next": "end_too_dim"
+                }
+            ]
+        },
+        "radio": {
+            "text": "Static crackles, then a voice answers: \"Mayday, we're taking on water!\"",
+            "choices": [
+                {
+                    "text": "Give the captain your location",
+                    "next": "end_rescue"
+                },
+                {
+                    "text": "Tell them to steer toward the dark lamp",
+                    "next": "end_lost"
+                }
+            ]
+        },
+        "iron_door": {
+            "text": "The lock clicks open to reveal a generator humming with power and a glowing control panel.",
+            "choices": [
+                {
+                    "text": "Flip the main switch",
+                    "next": "end_lights_on"
+                },
+                {
+                    "text": "Leave it alone and close the door",
+                    "next": "end_mystery"
+                }
+            ]
+        },
+        "tunnel": {
+            "text": "The tunnel opens onto a sea cave with a small rowboat and a chest.",
+            "choices": [
+                {
+                    "text": "Open the chest",
+                    "next": "end_fortune"
+                },
+                {
+                    "text": "Take the rowboat into the storm",
+                    "next": "end_capsized"
+                }
+            ]
+        },
+        "end_beacon": {
+            "text": "The lamp burns just long enough to guide the ship to safety.",
+            "choices": [],
+            "ending": "win"
+        },
+        "end_too_dim": {
+            "text": "The ship never sees you and wrecks on the rocks.",
+            "choices": [],
+            "ending": "lose"
+        },
+        "end_rescue": {
+            "text": "The coast guard arrives by dawn.",
+            "choices": [],
+            "ending": "win"
+        },
+        "end_lost": {
+            "text": "The ship circles in the dark until morning.",
+            "choices": [],
+            "ending": "lose"
+        },
+        "end_lights_on": {
+            "text": "The whole lighthouse blazes to life and the storm passes.",
+            "choices": [],
+            "ending": "win"
+        },
+        "end_mystery": {
+            "text": "You never learn what the generator powers.",
+            "choices": [],
+            "ending": "neutral"
+        },
+        "end_fortune": {
+            "text": "Inside is a hoard of old gold coins.",
+            "choices": [],
+            "ending": "win"
+        },
+        "end_capsized": {
+            "text": "A wave flips the boat and ends your trip.",
+            "choices": [],
+            "ending": "lose"
+        }
+    }
+}
