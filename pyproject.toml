@@ -1,15 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "text-advature"
+name = "text-adventure"
 version = "0.1.0"
-description = "A game engine for choice your own advature style text baised adventures."
+description = "A game engine for choose-your-own-adventure style text-based adventures."
 readme = "README.md"
 requires-python = ">=3.14"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 authors = [
     { name = "Zachariah Jackson", email = "apps@me.minecraftchest2.us" }
+]
+keywords = ["text adventure", "choose your own adventure", "game engine"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Games/Entertainment",
 ]
 dependencies = [
     "flet>=1.1.4"
 ]
+
+[project.urls]
+Homepage = "https://minecraftchest2.com/"  # fill in
+Repository = "https://github.com/dragonruler1000/text-advature"  # fill in
 
 [dependency-groups]
 dev = [
@@ -29,7 +46,7 @@ pythonpath = ["src"]
 [tool.flet]
 desktop_flavor = "light"    # Change to "full" to use flet-audio and flet-video
 org = "us.minecraftchest2"
-product = "text-advature"
+product = "text-adventure"
 company = "Zachariah Jackson"
 copyright = "Copyright (C) 2026 by Zachariah Jackson"
 
@@ -41,4 +58,4 @@ copyright = "Copyright (C) 2026 by Zachariah Jackson"
 # icon_background = "#ffffff"
 
 [tool.flet.app]
-path = "src"
+path = "src/text_adventure"
