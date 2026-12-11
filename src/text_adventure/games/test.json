@@ -1,0 +1,20 @@
+{
+  "title": "test",
+  "start": "test_1",
+  "nodes": {
+    "test_1": {
+      "text": "This is a test of the story builder system",
+      "choices": [
+        {
+          "text": "Complete the test?",
+          "next": "ending_test"
+        }
+      ]
+    },
+    "ending_test": {
+      "text": "The test is now complete",
+      "choices": [],
+      "ending": "win"
+    }
+  }
+}
