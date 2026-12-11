@@ -150,6 +150,229 @@ def write():
         if mode == 5:
             break
 
+GAMES_DIR = "src/text_adventure/games"
+ENDING_TYPES = ["win", "lose", "neutral"]
+
+def list_games() -> list[str]:
+    """Return the story file name (*.json) found in the games directory."""
+    return sorted(f for f in os.listdir(GAMES_DIR) if f.endswith(".json"))
+
+def safe_filename(title: str) -> str:
+    """Turn a story title into something safe to use as a file name."""
+    cleaned = "".join(c for c in title if c.isalnum() or c in "-_ ").strip()
+    return cleaned.replace(" ", "_") or "untitled"
+
+def ui_main(page: ft.Page):
+    page.title = "Text Adventures"
+    page.scroll = ft.ScrollMode.AUTO
+    page.padding = 16
+
+    page.theme = ft.Theme(color_scheme_seed=ft.Colors.GREEN, surfaces=ft.ThemeSurfaces.TONAL)
+    page.dark_theme = ft.Theme(color_scheme_seed=ft.Colors.BLUE, surfaces=ft.ThemeSurfaces.TONAL)
+
+    # ------- helpers --------
+    def snack(msg: str):
+        page.show_dialog(ft.SnackBar(ft.Text(msg)))
+
+    def alert(title: str, message: str):
+        page.show_dialog(
+            ft.AlertDialog(
+                title=ft.Text(title),
+                content=ft.Text(message),
+                actions=[ft.TextButton("OK", on_click=lambda e: page.pop_dialog())]
+            )
+        )
+
+    def show(title: str, *controls: ft.Control, back: bool = True):
+        """Replace whatever is on screen with a titled, single-column view."""
+        page.clean()
+        header: list[ft.Control] = [ft.Text(title, size=42, weight=ft.FontWeight.BOLD)]
+        if back:
+            header.insert(0, ft.TextButton("< Back", on_click=lambda e: home()))
+        page.add(
+            ft.Column(
+                [*header, *controls],
+                width=640,
+                spacing=12,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH
+            )
+        )
+        page.update()
+
+    # ----------- home -----------
+    def home():
+        show(
+            "text Adventures",
+            ft.Button("Play a story", on_click=lambda e: pick_story()),
+            ft.Button("Write a story", on_click=lambda e: new_story()),
+            back=False
+        )
+
+    # ----------- play ------------
+    def pick_story():
+        try:
+            games = list_games()
+        except FileNotFoundError:
+            games = []
+
+        def opener(filename: str):
+            return lambda e: play_story(filename)
+
+        if games:
+            controls: list[ft.Control] = [
+                ft.Button(g.removesuffix(".json"), on_click=opener(g)) for g in games
+            ]
+        else:
+            controls = [ft.Text(f"No stories found in {GAMES_DIR}")]
+        show("Choose a story", *controls)
+
+    def play_story(filename: str):
+        try:
+            game = chosen_game(filename)
+            game["nodes"][game["start"]] # Make sure the start node exists
+        except (OSError, json.JSONDecodeError, KeyError) as err:
+            snack(f"Couldn't load {filename}: {err!r}")
+            return
+        step(game, game["start"])
+
+    def step(game: Story, node_id: str):
+        nodes = game["nodes"]
+        node = nodes[node_id]
+
+        def chooser(target: str):
+            def handler(e):
+                if target not in nodes:
+                    snack(f"This story is broken: missing node '{target}'")
+                    return
+                step(game, target)
+            return handler
+        parts: list[ft.Control] = [ft.Text(node["text"], size=18)]
+        if node["choices"]:
+            parts += [
+                ft.Button(c["text"], on_click=chooser(c["next"]))
+                for c in node["choices"]
+            ]
+        else:
+            parts += [
+                ft.Divider(),
+                ft.Text(
+                    f"The End ({node.get('ending', 'unkown')})",
+                    size=22,
+                    weight=ft.FontWeight.BOLD
+                ),
+                ft.Button("Play again", on_click=lambda e: step(game, game["start"]))
+            ]
+        show(game["title"], *parts)
+
+    # ------- write ---------
+    def new_story():
+        title_field = ft.TextField(label="Story title", autofocus=True)
+
+        def start(e):
+            title = (title_field.value or "").strip()
+            if not title:
+                snack("Give your story a title first")
+                return
+            edit_story(StoryBuilder(title))
+
+    def edit_story(b: StoryBuilder):
+        nodes = b.story["nodes"]
+        options = [ft.DropdownOption(key=n, text=n) for n in nodes]
+
+        # -- add node form --
+        node_id = ft.TextField(label="Node id (e.g. lamp_room)")
+        node_text = ft.TextField(label="Node text", multiline=True, min_lines=2)
+        ending = ft.Dropdown(
+            label="node type",
+            value="none",
+            options=[ft.DropdownOption(key="none", text="Normal node")]
+            + [ft.DropdownOption(key=t, text=f"Ending ({t})") for t in ENDING_TYPES]
+        )
+
+        def add_node(e):
+            nid = (node_id.value or "").strip()
+            text = (node_text.value or "").strip()
+            if not nid or not text:
+                snack("A node needs both an id and some text")
+                return
+            try:
+                b.add_node(nid, text, None if ending.value == "none" else ending.value)
+            except ValueError as err:
+                snack(str(err))
+                return
+            edit_story(b)
+
+        # -- add choice form --
+        from_dd = ft.Dropdown(label="from node", options=options)
+        choice_text = ft.TextField(label="choice text")
+        to_dd = ft.Dropdown(label="Leads to node", options=options)
+
+        def add_choice(e):
+            text = (choice_text.value or "").strip()
+            if not (from_dd.value and to_dd.value and text):
+                snack("Pick both nodes and write the choice text")
+                return
+            if "ending" in nodes[from_dd.value]:
+                snack("Ending nodes can't have choices")
+                return
+            b.add_choice(from_dd.value, text, to_dd.value)
+            edit_story(b)
+
+        # -- story overview --
+        overview: list[ft.Control] = []
+        for nid, node in nodes.items():
+            tags = []
+            if nid == b.story["start"]:
+                tags.append("start")
+            if "ending" in node:
+                tags.append(f"ending: {node['ending']}")
+            label = nid + (f" ({', '.join(tags)})" if tags else "")
+            lines: list[ft.Control] = [
+                ft.Text(label, weight=ft.FontWeight.BOLD),
+                ft.Text(node["text"])
+            ]
+            lines += [
+                ft.Text(f"  -> {c['text']} [{c['next']}]") for c in node["choices"]
+            ]
+            overview.append(
+                ft.Card(content=ft.Container(ft.Column(lines, spacing=4), padding=12))
+            )
+
+        # -- save --
+        def save(e):
+            problems = b.validate()
+            if problems:
+                alert("Fix these before saving", "\n".join(problems))
+                return
+            path = Path(GAMES_DIR) / f"{safe_filename(b.story['title'])}.json"
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                b.save(str(path))
+            except OSError as err:
+                snack(f"Couldn't save: {err!r}")
+                return
+            home()
+            snack(f"Saved {path.name}")
+
+        show(b.story["title"],
+             ft.Text("Add a node (the first one you add is the start)", size=10),
+             node_id,
+             node_text,
+             ending,
+             ft.Button("Add node", on_click=add_node),
+             ft.Divider(),
+             ft.Text("Add a choice", size=18),
+             from_dd,
+             choice_text,
+             to_dd,
+             ft.Button("Add choice", on_click=add_choice),
+             ft.Divider(),
+             ft.Text("Your story so far", size=18),
+             *(overview or [ft.Text("Nothing yet")]),
+             ft.FilledButton("Save story", on_click=save)
+             )
+    home()
+
 
 def main():
     print("Text Adventures")
@@ -170,4 +393,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--cli" in sys.argv:
+        main()
+    else:
+        ft.run(ui_main)
