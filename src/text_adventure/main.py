@@ -3,6 +3,8 @@ import os, sys, json
 from typing import TypedDict
 from pathlib import Path
 
+from story_map import print_story_map, story_map_control
+
 
 class Choice(TypedDict):
     text: str
@@ -78,6 +80,12 @@ def play():
         current = nodes[current["choices"][pick]["next"]]
 
 
+def show_map():
+    print(list_games())
+    choice = input("What story do you want a map of (include extension): ")
+    print_story_map(chosen_game(choice))  # type: ignore
+
+
 class StoryBuilder:
     def __init__(self, title: str):
         self.story = {"title": title, "start": None, "nodes": {}}
@@ -150,25 +158,33 @@ def write():
         if mode == 5:
             break
 
+
 GAMES_DIR = "src/text_adventure/games"
 ENDING_TYPES = ["win", "lose", "neutral"]
+
 
 def list_games() -> list[str]:
     """Return the story file name (*.json) found in the games directory."""
     return sorted(f for f in os.listdir(GAMES_DIR) if f.endswith(".json"))
+
 
 def safe_filename(title: str) -> str:
     """Turn a story title into something safe to use as a file name."""
     cleaned = "".join(c for c in title if c.isalnum() or c in "-_ ").strip()
     return cleaned.replace(" ", "_") or "untitled"
 
+
 def ui_main(page: ft.Page):
     page.title = "Text Adventures"
     page.scroll = ft.ScrollMode.AUTO
     page.padding = 16
 
-    page.theme = ft.Theme(color_scheme_seed=ft.Colors.GREEN, surfaces=ft.ThemeSurfaces.TONAL)
-    page.dark_theme = ft.Theme(color_scheme_seed=ft.Colors.BLUE, surfaces=ft.ThemeSurfaces.TONAL)
+    page.theme = ft.Theme(
+        color_scheme_seed=ft.Colors.GREEN, surfaces=ft.ThemeSurfaces.TONAL
+    )
+    page.dark_theme = ft.Theme(
+        color_scheme_seed=ft.Colors.BLUE, surfaces=ft.ThemeSurfaces.TONAL
+    )
 
     # ------- helpers --------
     def snack(msg: str):
@@ -179,7 +195,7 @@ def ui_main(page: ft.Page):
             ft.AlertDialog(
                 title=ft.Text(title),
                 content=ft.Text(message),
-                actions=[ft.TextButton("OK", on_click=lambda e: page.pop_dialog())]
+                actions=[ft.TextButton("OK", on_click=lambda e: page.pop_dialog())],
             )
         )
 
@@ -194,7 +210,7 @@ def ui_main(page: ft.Page):
                 [*header, *controls],
                 width=640,
                 spacing=12,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             )
         )
         page.update()
@@ -205,18 +221,23 @@ def ui_main(page: ft.Page):
             "text Adventures",
             ft.Button("Play a story", on_click=lambda e: pick_story()),
             ft.Button("Write a story", on_click=lambda e: new_story()),
-            back=False
+            ft.Button(
+                "View a story map",
+                on_click=lambda e: pick_story("Choose a story to map", show_map),
+            ),
+            back=False,
         )
 
     # ----------- play ------------
-    def pick_story():
+    def pick_story(title: str = "Choose a story", on_pick=None):
+        on_pick = on_pick or play_story
         try:
             games = list_games()
         except FileNotFoundError:
             games = []
 
         def opener(filename: str):
-            return lambda e: play_story(filename)
+            return lambda e: on_pick(filename)
 
         if games:
             controls: list[ft.Control] = [
@@ -224,12 +245,12 @@ def ui_main(page: ft.Page):
             ]
         else:
             controls = [ft.Text(f"No stories found in {GAMES_DIR}")]
-        show("Choose a story", *controls)
+        show(title, *controls)
 
     def play_story(filename: str):
         try:
             game = chosen_game(filename)
-            game["nodes"][game["start"]] # Make sure the start node exists
+            game["nodes"][game["start"]]  # Make sure the start node exists
         except (OSError, json.JSONDecodeError, KeyError) as err:
             snack(f"Couldn't load {filename}: {err!r}")
             return
@@ -245,7 +266,9 @@ def ui_main(page: ft.Page):
                     snack(f"This story is broken: missing node '{target}'")
                     return
                 step(game, target)
+
             return handler
+
         parts: list[ft.Control] = [ft.Text(node["text"], size=18)]
         if node["choices"]:
             parts += [
@@ -258,9 +281,9 @@ def ui_main(page: ft.Page):
                 ft.Text(
                     f"The End ({node.get('ending', 'unkown')})",
                     size=22,
-                    weight=ft.FontWeight.BOLD
+                    weight=ft.FontWeight.BOLD,
                 ),
-                ft.Button("Play again", on_click=lambda e: step(game, game["start"]))
+                ft.Button("Play again", on_click=lambda e: step(game, game["start"])),
             ]
         show(game["title"], *parts)
 
@@ -275,6 +298,9 @@ def ui_main(page: ft.Page):
                 return
             edit_story(StoryBuilder(title))
 
+        title_field.on_submit = start
+        show("New story", title_field, ft.Button("Start writing", on_click=start))
+
     def edit_story(b: StoryBuilder):
         nodes = b.story["nodes"]
         options = [ft.DropdownOption(key=n, text=n) for n in nodes]
@@ -286,7 +312,7 @@ def ui_main(page: ft.Page):
             label="node type",
             value="none",
             options=[ft.DropdownOption(key="none", text="Normal node")]
-            + [ft.DropdownOption(key=t, text=f"Ending ({t})") for t in ENDING_TYPES]
+            + [ft.DropdownOption(key=t, text=f"Ending ({t})") for t in ENDING_TYPES],
         )
 
         def add_node(e):
@@ -329,7 +355,7 @@ def ui_main(page: ft.Page):
             label = nid + (f" ({', '.join(tags)})" if tags else "")
             lines: list[ft.Control] = [
                 ft.Text(label, weight=ft.FontWeight.BOLD),
-                ft.Text(node["text"])
+                ft.Text(node["text"]),
             ]
             lines += [
                 ft.Text(f"  -> {c['text']} [{c['next']}]") for c in node["choices"]
@@ -354,23 +380,41 @@ def ui_main(page: ft.Page):
             home()
             snack(f"Saved {path.name}")
 
-        show(b.story["title"],
-             ft.Text("Add a node (the first one you add is the start)", size=10),
-             node_id,
-             node_text,
-             ending,
-             ft.Button("Add node", on_click=add_node),
-             ft.Divider(),
-             ft.Text("Add a choice", size=18),
-             from_dd,
-             choice_text,
-             to_dd,
-             ft.Button("Add choice", on_click=add_choice),
-             ft.Divider(),
-             ft.Text("Your story so far", size=18),
-             *(overview or [ft.Text("Nothing yet")]),
-             ft.FilledButton("Save story", on_click=save)
-             )
+        show(
+            b.story["title"],
+            ft.Text("Add a node (the first one you add is the start)", size=10),
+            node_id,
+            node_text,
+            ending,
+            ft.Button("Add node", on_click=add_node),
+            ft.Divider(),
+            ft.Text("Add a choice", size=18),
+            from_dd,
+            choice_text,
+            to_dd,
+            ft.Button("Add choice", on_click=add_choice),
+            ft.Divider(),
+            ft.Text("Your story so far", size=18),
+            *(overview or [ft.Text("Nothing yet")]),
+            ft.FilledButton("Save story", on_click=save),
+        )
+
+    # ------- show map ---------
+
+    def show_map(filename: str):
+        try:
+            game = chosen_game(filename)
+        except (OSError, json.JSONDecodeError) as err:
+            snack(f"Couldn't load {filename}: {err!r}")
+            return
+        show(
+            f"{game['title']}: map",
+            story_map_control(game),  # type: ignore
+            ft.Text(
+                "Each color is a branch. Squares are endings; rings point back to a spot already shown."
+            ),
+        )
+
     home()
 
 
@@ -380,13 +424,16 @@ def main():
         print("\n Advalible Modes:")
         print("1. Play a story")
         print("2. Write a story to file")
-        print("3. Quit")
+        print("3. View a story map")
+        print("4. Quit")
         mode = int(input("\n What do you want to do: "))
         if mode == 1:
             play()
         elif mode == 2:
             write()
         elif mode == 3:
+            show_map()
+        elif mode == 4:
             break
         else:
             print("Invalid option")
