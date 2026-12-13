@@ -3,6 +3,7 @@
 A map shows the *shape* of a story (where is splits, where it ends) without any of the text. Every time the story splits the first choice keeps the parent's color and each other choice starts a new color.
 
     build_story_map(story)      -> tree of MapNodes (no UI, used by both views)
+    build_orphan_maps(story)    -> trees fir nodes the start can never reach
     print_story_map(story)      -> TUI: colored tree printed in the terminal
     story_map_control(story)    -> GUI: Flet control with placeholder graphics
 """
@@ -29,11 +30,13 @@ PALETTE = [
     "#9a6324",  # brown
 ]
 
+ORPHAN = -1
+ORPHAN_GREY = "#8a8a8a"
 
 class MapNode(TypedDict):
     id: str  # the story node id (never drawn, used for debugging)
-    kind: str  # "node", "ending", "link", or "missing"
-    color: int  # index info PALETTE (use folor_of() to resolce it)
+    kind: str  # "node", "ending", "link", or "missing" or "orphan"
+    color: int  # index info PALETTE, or ORPHAN (use color_of() to resolve it)
     children: list[MapNode]
 
 
@@ -45,6 +48,33 @@ def color_of(index: int) -> str:
 # ------------------------------------------------------------------------------
 # Shared logic
 # ------------------------------------------------------------------------------
+
+def _build_tree(
+        nodes: dict[str, Any],
+        node_id: str,
+        color: int,
+        seen: set[str],
+        counter: list[int]
+) -> MapNode:
+    """Walk the story fraom node_id, marking every node it reaches in `seenq."""
+    node = nodes.get(node_id)
+    if node is None:
+        return {"id": node_id, "kind": "missing", "color": color, "children": []}
+    if node_id in seen:
+        return {"id": node_id, "kind": "link", "color": color, "children": []}
+    seen.add(node_id)
+
+    children: list[MapNode] = []
+    for i, choice in enumerate(node["choices"]):
+        if i == 0:
+            child_color = color  # the trunk keeps its color
+        else:
+            counter[0] += 1  # every other choice starts a new branch
+            child_color = counter[0]
+        children.append(_build_tree(nodes, choice["next"], child_color, seen, counter))
+
+    kind = "node" if children else "ending"
+    return {"id": node_id, "kind": kind, "color": color, "children": children}
 
 
 def build_story_map(story: dict[str, Any]) -> MapNode:
@@ -63,33 +93,34 @@ def build_story_map(story: dict[str, Any]) -> MapNode:
     Returns:
         The root MapNode (the story's start node).
     """
+    return _build_tree(story["nodes"], story["start"], 0, set(), [0])
+
+
+def build_orphan_maps(story: dict[str, Any]) -> list[MapNode]:
+    """Build trees for nodes the start node can never reach.
+    
+    Each tree starts at an "orphan" node (nothing reachable links to it) and is drawn entirely in grey. Orphans the only link to each other still get one tree, started from whichever of them comes first.
+
+    Returns:
+        A list of root MapNodes, empty when every node is reachable.
+    """
     nodes = story["nodes"]
     seen: set[str] = set()
-    colors_used = 0  # color 0 belongs to the root
+    _build_tree(nodes, story["start"], 0, seen, [0]) # marks all reachable nodes
 
-    def build(node_id: str, color: int) -> MapNode:
-        nonlocal colors_used
-        node = nodes.get(node_id)
-        if node is None:
-            return {"id": node_id, "kind": "missing", "color": color, "children": []}
-        if node_id in seen:
-            return {"id": node_id, "kind": "link", "color": color, "children": []}
-        seen.add(node_id)
+    unreachable = [nid for nid in nodes if nid not in seen]
+    linked = {c["next"] for nid in unreachable for c in nodes[nid]["choices"]}
+    # True toots (nothing else unreachable links to them) go first.
+    unreachable.sort(key=lambda nid: nid in linked)
 
-        children: list[MapNode] = []
-        for i, choice in enumerate(node["choices"]):
-            if i == 0:
-                child_color = color  # the trunk keeps its color
-            else:
-                colors_used += 1  # every other choice starts a new branch
-                child_color = colors_used
-            children.append(build(choice["next"], child_color))
-
-        kind = "node" if children else "ending"
-        return {"id": node_id, "kind": kind, "color": color, "children": children}
-
-    return build(story["start"], 0)
-
+    trees: list[MapNode] = []
+    for nid in unreachable:
+        if nid in seen:
+            continue # already drawn as part of an earlier orphan tree
+        tree = _build_tree(nodes, nid, ORPHAN, seen, [0])
+        tree["kind"] = "orphan"
+        trees.append(tree)
+    return trees
 
 # ------------------------------------------------------------------------------
 # TUI
@@ -125,14 +156,26 @@ def render_map_lines(root: MapNode) -> list[str]:
     return lines
 
 
-def print_story_map(story: dict[str, Any]) -> None:
-    """Print the story's map to the terminal."""
+def print_story_map(story: dict[str, Any], show_orphans: bool = True) -> None:
+    """Print the story's map to the terminal.
+    
+    Args:
+        story: The story to map.
+        show_orphans: Also print nodes the start can never reach, in grey.
+    """
     if os.name == "nt":
         os.system("")  # swithches on ANSI color in older Windows consoles
     print(f"\n{story['title']}")
     for line in render_map_lines(build_story_map(story)):
         print(line)
-    print("\n● choice   ■ ending   ↺ already shown above   ? broken link")
+
+    orphans = build_orphan_maps(story) if show_orphans else []
+    if orphans:
+        print("\nNot reachable from the start:")
+        for tree in orphans:
+            for line in render_map_lines(tree):
+                print(line)
+    print("\n● choice   ■ ending   ↺ already shown above   ? broken link   ◌ unreachable")
 
 
 # ------------------------------------------------------------------------------
@@ -157,6 +200,15 @@ def node_graphic(kind: str, color: str) -> ft.Control:
         return ft.Container(
             width=s, height=s, border=ft.Border.all(4, color), border_radius=s / 2
         )
+    if kind == "orphan":
+        return ft.Container(
+            width=s,
+            height=s,
+            border=ft.Border.all(2, color),
+            border_radius=s / 2,
+            alignment=ft.Alignment.CENTER,
+            content=ft.Text("!", weight=ft.FontWeight.BOLD, color=color)
+        )
     if kind == "missing":
         return ft.Container(
             width=s,
@@ -169,10 +221,10 @@ def node_graphic(kind: str, color: str) -> ft.Control:
     return ft.Container(width=s, height=s, bgcolor=color, border_radius=s / 2)
 
 
-def layout_map(root: MapNode) -> dict[str, Any]:
+def layout_map(roots: list[MapNode]) -> dict[str, Any]:
     """Give every MapNode and (x, y) positions, top-down.
 
-    Leaves get evenly spaced slots left to right; each parent is centered above its children.
+    Leaves get evenly spaced slots left to right; each parent is centered above its children. Seperate trees (the story, then any orphans) sit side by side with an empty slot between them.
 
     Returns:
         A dict with "nodes" [(node, x, y)], "edges" [(x1, y1, x2, y2, color)], and the canvis "width" and "height".
@@ -196,8 +248,11 @@ def layout_map(root: MapNode) -> dict[str, Any]:
             next_slot += 1
         placed.append((node, x, y))
         return x, y
-
-    place(root, 0)
+ 
+    for i, root in enumerate(roots):
+        if i > 0:
+            next_slot += 1  # blank slot so separate trees don't touch
+        place(root, 0)
     return {
         "nodes": placed,
         "edges": edges,
@@ -206,9 +261,17 @@ def layout_map(root: MapNode) -> dict[str, Any]:
     }
 
 
-def story_map_control(story: dict[str, Any]) -> ft.Control:
-    """Build a Flet control showing the story's map (scrolls sideways)."""
-    layout = layout_map(build_story_map(story))
+def story_map_control(story: dict[str, Any], show_orphans: bool = True) -> ft.Control:
+    """Build a Flet control showing the story's map (scrolls sideways).
+    
+    Args:
+        story: The story to map.
+        show_orphans: Also draw nodes the start can never reach, in greym to the right of the main tree.
+    """
+    roots = [build_story_map(story)]
+    if show_orphans:
+        roots += build_orphan_maps(story)
+    layout = layout_map(roots) # type: ignore
     width, height = layout["width"], layout["height"]
     half = NODE_SIZE / 2
 

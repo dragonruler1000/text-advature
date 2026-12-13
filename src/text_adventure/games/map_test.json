@@ -1,0 +1,55 @@
+{
+  "title": "Map Test",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "You stand at a crossroads in a quiet valley.",
+      "choices": [
+        { "text": "Take the forest path", "next": "forest" },
+        { "text": "Take the river path", "next": "river" }
+      ]
+    },
+    "forest": {
+      "text": "Tall trees close in around you, and a deer watches from a clearing ahead.",
+      "choices": [
+        { "text": "Follow the deer", "next": "clearing" },
+        { "text": "Turn back to the crossroads", "next": "start" }
+      ]
+    },
+    "river": {
+      "text": "A cold river runs beside an old stone bridge.",
+      "choices": [
+        { "text": "Cross the bridge", "next": "clearing" },
+        { "text": "Swim downstream", "next": "downstream" }
+      ]
+    },
+    "clearing": {
+      "text": "Sunlight fills a quiet clearing with soft grass.",
+      "choices": [
+        { "text": "Make camp for the night", "next": "end_camp" },
+        { "text": "Keep walking toward the hills", "next": "end_home" }
+      ]
+    },
+    "end_camp": {
+      "text": "You sleep under the stars and wake rested.",
+      "choices": [],
+      "ending": "win"
+    },
+    "end_home": {
+      "text": "You find a village by sunset and settle in.",
+      "choices": [],
+      "ending": "neutral"
+    },
+    "secret_cave": {
+      "text": "A hidden cave that nothing in the story leads to.",
+      "choices": [
+        { "text": "Light a torch", "next": "end_treasure" }
+      ]
+    },
+    "end_treasure": {
+      "text": "Gold glitters on every wall.",
+      "choices": [],
+      "ending": "win"
+    }
+  }
+}
