@@ -126,7 +126,7 @@ def build_orphan_maps(story: dict[str, Any]) -> list[MapNode]:
 # TUI
 # ------------------------------------------------------------------------------
 
-SYMBOLS = {"node": "●", "ending": "■", "link": "↺", "missing": "?"}
+SYMBOLS = {"node": "●", "ending": "■", "link": "↺", "missing": "?", "orphan": "◌"}
 
 
 def _paint(color_index: int, text: str) -> str:
@@ -139,43 +139,43 @@ def _paint(color_index: int, text: str) -> str:
 def render_map_lines(root: MapNode) -> list[str]:
     """Render the map as colored text lines (box-drawing characters + ANSI)."""
     lines = [_paint(root["color"], SYMBOLS[root["kind"]])]
-
+ 
     def walk(node: MapNode, prefix: str) -> None:
         kids = node["children"]
         for i, kid in enumerate(kids):
             last = i == len(kids) - 1
             connector = "└─" if last else "├─"
-            lines.append(
-                prefix + _paint(kid["color"], connector + SYMBOLS[kid["kind"]])
-            )
-            # The vertival bar leads down to the next sibling, so it wears that sibling's color.
-            bar = " " if last else _paint(kids[i + 1]["color"], "|") + " "
+            lines.append(prefix + _paint(kid["color"], connector + SYMBOLS[kid["kind"]]))
+            # The vertical bar leads down to the next sibling, so it wears
+            # that sibling's color.
+            bar = "  " if last else _paint(kids[i + 1]["color"], "│") + " "
             walk(kid, prefix + bar)
-
+ 
     walk(root, "")
     return lines
 
 
 def print_story_map(story: dict[str, Any], show_orphans: bool = True) -> None:
     """Print the story's map to the terminal.
-    
+ 
     Args:
         story: The story to map.
         show_orphans: Also print nodes the start can never reach, in grey.
     """
     if os.name == "nt":
-        os.system("")  # swithches on ANSI color in older Windows consoles
+        os.system("")  # switches on ANSI colors in older Windows consoles
     print(f"\n{story['title']}")
     for line in render_map_lines(build_story_map(story)):
         print(line)
-
+ 
     orphans = build_orphan_maps(story) if show_orphans else []
     if orphans:
         print("\nNot reachable from the start:")
         for tree in orphans:
             for line in render_map_lines(tree):
                 print(line)
-    print("\n● choice   ■ ending   ↺ already shown above   ? broken link   ◌ unreachable")
+ 
+    print("\n● choice   ■ ending   ↺ already shown   ? broken link   ◌ unreachable")
 
 
 # ------------------------------------------------------------------------------
