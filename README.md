@@ -1,6 +1,8 @@
 ![Hackatime Badge](https://hackatime-badge.hackclub.com/Minecraftchest2/text-advature?logo=hackclub)
 # text-advature
 A game engine for choice your own advature style text baised adventures.
+## Why i made this
+I made this because i had thought about it in the past and thought that with this weeks theme being perfect for a game project.
 ## Running
 ### GUI only
 Install the text-adventure-{version}-{os}.zip for your system extract it and run text-adventure(.exe). for android download and install the apk
