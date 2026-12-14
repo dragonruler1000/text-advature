@@ -8,7 +8,7 @@ I made this because i had thought about it in the past and thought that with thi
 Install the text-adventure-{version}-{os}.zip for your system extract it and run text-adventure(.exe). for android download and install the apk
 ### TUI and GUI
 download the executible for your system (the builds with -TUI in the name) and run it, use --cli for the TUI version. To import stories place the JSON files next to the executible or use the GUI to import the file.
-on linux you will need to mark it executible using `chmod +x text-adventure` then run it with `./text-adventure`
+on linux you will need to run it with `./Text-Adventures`
 ## Features
 - Play through stories
 - Create your own story files
