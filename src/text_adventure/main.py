@@ -4,6 +4,7 @@ from typing import TypedDict
 from pathlib import Path
 
 from story_map import print_story_map, story_map_control
+from story_files import game_path, import_story, list_games, user_games_dir
 
 
 class Choice(TypedDict):
@@ -52,14 +53,12 @@ def chosen_game(choice: str) -> Story:
         FileNotFoundError: If no story file named `choice` exists.
         json.JSONDecodeError: If the file is not valid JSON.
     """
-    with open(
-        resource_path(f"src/text_adventure/games/{choice}"), "r", encoding="utf-8"
-    ) as f:
+    with open(game_path(choice), "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def play():
-    games = [f for f in os.listdir("src/text_adventure/games") if f.endswith(".json")]
+    games = [f for f in list_games() if f.endswith(".json")]
     print(games)
     choice = input("What game do you want to play (include exstention): ")
     game = chosen_game(choice)
@@ -153,19 +152,13 @@ def write():
             choice_next = input("What is the node id to go to: ")
             b.add_choice(from_id=choice_from, text=choice_text, to_id=choice_next)
         if mode == 4:
-            b.save(f"src/text_adventure/games/{name}.json")
+            b.save(f"{user_games_dir()}{name}.json")
             break
         if mode == 5:
             break
 
 
-GAMES_DIR = "src/text_adventure/games"
 ENDING_TYPES = ["win", "lose", "neutral"]
-
-
-def list_games() -> list[str]:
-    """Return the story file name (*.json) found in the games directory."""
-    return sorted(f for f in os.listdir(GAMES_DIR) if f.endswith(".json"))
 
 
 def safe_filename(title: str) -> str:
@@ -225,6 +218,7 @@ def ui_main(page: ft.Page):
                 "View a story map",
                 on_click=lambda e: pick_story("Choose a story to map", show_map),
             ),
+            ft.Button("Import stories", on_click=import_stories),
             back=False,
         )
 
@@ -244,7 +238,7 @@ def ui_main(page: ft.Page):
                 ft.Button(g.removesuffix(".json"), on_click=opener(g)) for g in games
             ]
         else:
-            controls = [ft.Text(f"No stories found in {GAMES_DIR}")]
+            controls = [ft.Text(f"No stories found in {user_games_dir()}")]
         show(title, *controls)
 
     def play_story(filename: str):
@@ -370,7 +364,7 @@ def ui_main(page: ft.Page):
             if problems:
                 alert("Fix these before saving", "\n".join(problems))
                 return
-            path = Path(GAMES_DIR) / f"{safe_filename(b.story['title'])}.json"
+            path = user_games_dir() / f"{safe_filename(b.story['title'])}.json"
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 b.save(str(path))
@@ -414,6 +408,28 @@ def ui_main(page: ft.Page):
                 "Each color is a branch. Squares are endings; rings point back to a spot already shown."
             ),
         )
+
+    async def import_stories(e):
+        picker = ft.FilePicker() # services register themselves with the page
+        files = await picker.pick_files(
+            dialog_title="Choose story files", allow_multiple=True, with_data=True
+        )
+        if not files:
+            return # cancelled
+        reults, ok = [], 0
+        for f in files:
+            try:
+                raw = f.bytes
+                if raw is None and f.path:
+                    raw = Path(f.path).read_bytes()
+                if raw is None:
+                    raise ValueError("Couldn't read the file")
+                dest = import_story(f.name, raw)
+                reults.append(f"Imported {dest.name}")
+            except (ValueError, OSError) as err:
+                reults.append(f"Skipped {f.name}: {err}")
+        alert(f"Imported {ok} of {len(files)}", "\n".join(reults))
+
 
     home()
 
