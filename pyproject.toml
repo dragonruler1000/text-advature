@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "text-adventure"
-version = "0.1.0"
+version = "1.0.0"
 description = "A game engine for choose-your-own-adventure style text-based adventures."
 readme = "README.md"
 requires-python = ">=3.14"
