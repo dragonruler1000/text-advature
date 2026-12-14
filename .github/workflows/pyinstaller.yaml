@@ -43,16 +43,16 @@ jobs:
         run: |
           cd dist
           if [ "${{ matrix.name }}" = "windows" ]; then
-            7z a "../Text-Adventures-${{ matrix.name }}.zip" ./*
+            7z a "../Text-Adventures-TUI-${{ matrix.name }}.zip" ./*
           else
-            zip -ry "../Text-Adventures-${{ matrix.name }}.zip" ./*
+            zip -ry "../Text-Adventures-TUI-${{ matrix.name }}.zip" ./*
           fi
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: build-${{ matrix.name }}
-          path: Text-Adventures-${{ matrix.name }}.zip
+          path: Text-Adventures-TUI-${{ matrix.name }}.zip
 
   release:
     if: github.event_name == 'release'
