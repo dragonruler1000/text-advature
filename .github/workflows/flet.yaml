@@ -1,0 +1,110 @@
+name: Build and attach to release
+
+# Runs when you publish a release on GitHub (Releases -> Draft a new release -> Publish).
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write # needed to upload files to the release
+
+env:
+  PYTHON_VERSION: "3.14" # TODO: use a version your pinned Flet release supports
+  TAG: ${{ github.event.release.tag_name }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false # one platform failing shouldn't cancel the others
+      matrix:
+        include:
+          - target: windows
+            os: windows-latest
+            build_cmd: flet build windows --yes
+          - target: macos
+            os: macos-latest
+            build_cmd: flet build macos --yes
+          - target: linux
+            os: ubuntu-latest
+            build_cmd: flet build linux --yes
+          - target: android
+            os: ubuntu-latest
+            build_cmd: flet build apk --yes
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up Java (Android only)
+        if: matrix.target == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17" # TODO: confirm the JDK version the Flet docs currently require
+
+      - name: Install Dependences
+        run: |
+          python -m pip install --upgrade pip
+          pip install . # Installs the dependences from pyproject.toml
+
+      - name: Install Linux build dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt update
+          sudo apt install -y $(flet --version --json | jq -r '.linux_dependencies | join(" ")')
+
+      - name: Build app
+        run: ${{ matrix.build_cmd }}
+
+      # ---- Package + upload, one step group per platform ----
+
+      - name: Package (Windows)
+        if: matrix.target == 'windows'
+        shell: bash
+        run: |
+          7z a -tzip "ASSETS=text-adventure-${TAG}-windows.zip" ./build/windows/*
+          echo "ASSETS=ASSETS=text-adventure-${TAG}-windows.zip" >> "$GITHUB_ENV"
+
+      - name: Package (macOS)
+        if: matrix.target == 'macos'
+        shell: bash
+        run: |
+          # ditto keeps the .app bundle's symlinks and permissions intact
+          for app in build/macos/*.app; do
+            ditto -c -k --keepParent "$app" "ASSETS=text-adventure-${TAG}-macos.zip"
+          done
+          echo "ASSETS=text-adventure-${TAG}-macos.zip" >> "$GITHUB_ENV"
+
+      - name: Package (Linux)
+        if: matrix.target == 'linux'
+        shell: bash
+        run: |
+          tar -czf "ASSETS=text-adventure-${TAG}-linux.tar.gz" -C build/linux .
+          echo "ASSETS=ASSETS=text-adventure-${TAG}-linux.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Package (Android)
+        if: matrix.target == 'android'
+        shell: bash
+        run: |
+          assets=""
+          for f in build/apk/*.apk; do
+            out="ASSETS=text-adventure-${TAG}-android-$(basename "$f")"
+            cp "$f" "$out"
+            assets="$assets $out"
+          done
+          echo "ASSETS=$assets" >> "$GITHUB_ENV"
+
+      - name: Upload to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # $ASSETS is intentionally unquoted so multiple files expand to separate arguments
+          gh release upload "$TAG" $ASSETS --clobber

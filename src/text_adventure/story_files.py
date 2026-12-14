@@ -33,7 +33,14 @@ def builtin_games_dir() -> Path:
 def user_games_dir() -> Path:
     """Return the writable folder for imported and newly written stories."""
     storage = os.environ.get("FLET_APP_STORAGE_DATA")
-    folder = Path(storage) / "games" if storage else builtin_games_dir()
+    if storage:
+        folder = Path(storage) / "games"
+    elif getattr(sys, "frozen", False):
+        # A PyInstaller app unpacks into a temp folder that is deleted on
+        # exit, so imported stories need a permanent home of their own.
+        folder = Path.home() / ".text_adventure" / "games"
+    else:
+        folder = builtin_games_dir()
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 

@@ -1,0 +1,55 @@
+{
+  "title": "mystery",
+  "start": "placeholder_room_1",
+  "nodes": {
+    "placeholder_room_1": {
+      "text": "You wake up in a evenly lit room with orange boxes making up the floor, cealling, and roof. you can see two doors on the far side of the room. one of the doors matches the test object theme of the rest of the room with a blue color and text that says door. the other door is a door that you would expect to see in a house.",
+      "choices": [
+        {
+          "text": "Go therough the 1st door",
+          "next": "placeholder_room_2"
+        },
+        {
+          "text": "Go through the normal looking door",
+          "next": "ending_home"
+        }
+      ]
+    },
+    "placeholder_room_2": {
+      "text": "You push through the door to find a room simaler to the one you just left. But instead of being empty you find it has a computer in it. you also see a door simaler to the interior house door you saw in the previus room",
+      "choices": [
+        {
+          "text": "Examine the computer",
+          "next": "terminal"
+        },
+        {
+          "text": "Go through the normal looking door",
+          "next": "ending_home"
+        }
+      ]
+    },
+    "terminal":{
+      "text": "The computer monitor is showing a terminal screen with the question 'Update and restart (Y/n)'",
+      "choices": [
+        {
+          "text": "Accept",
+          "next": "placeholder_room_1"
+        },
+        {
+          "text": "Decline",
+          "next": "ending_system_crash"
+        }
+      ]
+    },
+    "ending_home": {
+      "text": "You wake up in your own bed and realize that it was all just a dream",
+      "choices": [],
+      "ending": "win"
+    },
+    "ending_system_crash": {
+      "text": "After you decline the update the terminal window shows a kernal panic then everything freezes before going black",
+      "choices": [],
+      "ending": "lose"
+    }
+  }
+}
